@@ -94,7 +94,7 @@ permissions:
 
   | Агент | Разрешённые субагенты |
   | --- | --- |
-  | `pm` | `critic`, `tech-writer`, `reviewer` |
+  | `pm` | `critic`, `tech-writer`, `reviewer`, `architect` |
   | `architect` | `critic` |
   | `devops` | `security`, `reviewer` |
   | `ai-guru` | `tech-writer`, `pm`, `architect` |
