@@ -82,7 +82,7 @@ permissions:
   ```
 
 - Минимальные привилегии:
-  - read-only агенты (`reviewer`, `security`, `critic`, `trader`) — `edit` запрещён (кроме `.opencode/artifacts/**` и `.opencode/skills/**`); `subagent` запрещён, чтобы не было рекурсии;
+  - read-only агенты (`reviewer`, `security`, `critic`, `trader`, `web-designer`) — `edit` запрещён (кроме `.opencode/artifacts/**` и `.opencode/skills/**`); `subagent` запрещён, чтобы не было рекурсии;
   - агенты, пишущие только документацию (`pm`, `architect`, `tech-writer`) — `edit` запрещён для всего, затем разрешён для `*.md`, `**/*.md`, а для `tech-writer` также `*.mdx`, `**/*.mdx`;
   - `reviewer` — `shell` запрещён, затем разрешены только безопасные команды чтения (`git diff*`, `git status*`, `git log*`, `git show*`, `git blame*`);
   - `security` — `edit` запрещён, запрещены `git push*` и `rm *`, чтение `.env` разрешено для аудита;
@@ -95,11 +95,13 @@ permissions:
 
   | Агент | Разрешённые субагенты |
   | --- | --- |
-  | `pm` | `critic`, `tech-writer`, `reviewer`, `architect` |
-  | `architect` | `critic` |
-  | `devops` | `security`, `reviewer` |
-  | `ai-guru` | `tech-writer`, `pm`, `architect` |
-- Артефакты и знания: у всех агентов, включая read-only (`reviewer`, `security`, `critic`, `trader`), после общих запретов на `edit` должны быть явно разрешены пути `.opencode/artifacts/**` и `.opencode/skills/**`. У `pm`, `architect`, `tech-writer` эти разрешения тоже перечисляются явно после `edit: * = deny`. Исходный код read-only агенты по-прежнему не меняют.
+  | `pm` | `critic`, `tech-writer`, `reviewer`, `architect`, `web-designer` |
+  | `architect` | `critic`, `web-designer` |
+  | `devops` | `security`, `reviewer`, `web-designer` |
+  | `ai-guru` | `tech-writer`, `pm`, `architect`, `web-designer` |
+
+  Глобальная инструкция `~/.config/opencode/instructions/web-designer.md` подключается через `instructions` в `opencode.json` и подсказывает всем агентам (включая встроенные `build` и `plan`), когда и как звать `web-designer`.
+- Артефакты и знания: у всех агентов, включая read-only (`reviewer`, `security`, `critic`, `trader`, `web-designer`), после общих запретов на `edit` должны быть явно разрешены пути `.opencode/artifacts/**` и `.opencode/skills/**`. У `pm`, `architect`, `tech-writer`, `web-designer` эти разрешения тоже перечисляются явно после `edit: * = deny`. Исходный код read-only агенты по-прежнему не меняют.
 - Секреты и ключи в файлах агентов и документации недопустимы. В промптах — только упоминания переменных окружения и рекомендация маскировать значения.
 
 ## Требования к системному промпту
