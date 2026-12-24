@@ -1,0 +1,155 @@
+---
+hidden: true
+---
+
+# OpenCode Developer Agents
+
+**Language / Язык:** 🇬🇧 English · [🇷🇺 Русский](README.md)
+
+A team of specialized agents for [OpenCode](https://opencode.ai) V2: a project manager, software architect, AI engineer, DevOps engineer, and subagents for code review, testing, security auditing, documentation, and critical review of decisions.
+
+Agents are plain Markdown files and work with any model connected to your OpenCode — no model is hardcoded, and each agent inherits the model of the current session.
+
+## The Team
+
+| Agent | File | Mode | Purpose |
+| --- | --- | --- | --- |
+| **Project Manager** | `pm.md` | `primary` | Goal decomposition, roadmap, backlog, priorities, risks, status reports |
+| **Software Architect** | `architect.md` | `all` | Architecture, ADRs, C4/Mermaid diagrams, API contracts, trade-offs, migration plans |
+| **AI Guru** | `ai-guru.md` | `all` | LLMs, RAG, agents, MCP, prompt engineering, evals, guardrails, model selection |
+| **DevOps / SRE** | `devops.md` | `all` | CI/CD, Docker and Kubernetes, Terraform, observability, incidents, infrastructure cost |
+| **Code Reviewer** | `reviewer.md` | `subagent` | Diff review: bugs, regressions, performance, security |
+| **QA / Test Engineer** | `qa.md` | `subagent` | Finding edge cases, writing and running tests, reproducing bugs |
+| **Security Auditor** | `security.md` | `subagent` | Code and configuration audit: OWASP, secrets, dependencies, threat modeling |
+| **Technical Writer** | `tech-writer.md` | `subagent` | READMEs, guides, changelogs, API reference, comments |
+| **Critic / Devil's Advocate** | `critic.md` | `subagent` | Stress-testing ideas and plans: assumptions, risks, pre-mortem, alternatives |
+
+### Modes
+
+- `primary` — can be selected as the main agent of a session (via the agent switcher, usually `Tab`). Can call subagents.
+- `all` — works both as a primary agent and as a subagent when called.
+- `subagent` — only runs as a child agent launched from the main session or by another agent.
+
+## Installation
+
+Globally (for all projects) — clone the repository into the OpenCode agents directory:
+
+```sh
+git clone https://github.com/Happyphant/opencode-developer-agents.git ~/.config/opencode/agents
+```
+
+If the directory already exists and contains other agents:
+
+```sh
+cd ~/.config/opencode/agents
+git init
+git remote add origin https://github.com/Happyphant/opencode-developer-agents.git
+git fetch origin
+git checkout -b main origin/main
+```
+
+For a single project — copy or clone the repository into `.opencode/agents/` inside the project.
+
+OpenCode picks up agent file changes on the fly; to force a reload run `opencode reload` or `/reload` in the interface.
+
+> **Documentation does not clutter the agent list.** OpenCode treats every `.md` file in the agents directory as an agent, so `README.md`, `README.en.md`, and `AGENTS.md` include `hidden: true` in their frontmatter — they do not appear in the agent switcher or the subagent catalog. Keep this frontmatter when editing these files.
+
+> **Model.** If an agent file has no `model` field, the current session's model is used. To pin a model, add `model: provider/model` to the frontmatter (for example, `tokenharbor/deepseek-v4.1-flash:free`) or configure `agents.<id>.model` in `opencode.jsonc`.
+
+## Usage
+
+### Primary Agents
+
+Switch to the desired agent in the interface (usually `Tab`) or set the default agent in `opencode.jsonc`:
+
+```jsonc
+{
+  "default_agent": "architect"
+}
+```
+
+Example prompts:
+
+- **Project Manager:** "Break the launch of the customer portal into milestones, build a backlog with acceptance criteria, and highlight the risks. Save it to `docs/roadmap.md`."
+- **Software Architect:** "Design how orders are stored and synced with 1C, compare two options, and write the decision as an ADR."
+- **AI Guru:** "Build RAG search over our documentation: propose the pipeline, prompts, and quality evaluation metrics."
+- **DevOps:** "Set up CI to build and deploy to a VPS with rollback, and add health checks and alerts."
+
+### Subagents
+
+Call subagents by name directly in the conversation with the current agent:
+
+- "Ask **reviewer** to review my current changes."
+- "Run **qa** on the payments module: find edge cases and add the missing tests."
+- "Have **security** check authorization and token handling."
+- "Ask **tech-writer** to update the README and add a configuration section."
+- "Let **critic** evaluate this plan before we start development."
+
+A subagent runs in a separate session with a clean context, and its result is returned to the parent agent.
+
+## Subagent Delegation
+
+Primary agents can call subagents on their own when it helps the task. The delegation scope is restricted by permissions and described in the agents' prompts:
+
+| Agent | Can call | When |
+| --- | --- | --- |
+| `pm` | `critic`, `tech-writer`, `reviewer`, `architect` | Assessing plan risks, preparing project documentation, reviewing technical changes, architectural estimation of scope and timelines |
+| `architect` | `critic` | Stress-testing a controversial architectural decision or ADR |
+| `devops` | `security`, `reviewer` | Auditing infrastructure changes and reviewing configs, scripts, and pipelines |
+| `ai-guru` | `tech-writer`, `pm`, `architect` | Documenting results, planning work, architecting an AI feature |
+| `build`, `plan` | all subagents | At their own discretion or on an explicit request in chat |
+| `reviewer`, `qa`, `security`, `tech-writer`, `critic` | nobody | Subagents cannot call other subagents (recursion protection) |
+
+Delegation permissions are defined by `subagent` rules in the frontmatter: a general `resource: "*"` deny followed by explicit allows for the required IDs. To change the delegation scope, update both `permissions` and the "Делегирование субагентам" section in the agent's prompt.
+
+## Permissions
+
+Each agent gets only the permissions its role requires (rules are listed under `permissions` in the frontmatter):
+
+| Agent | Code editing | Documentation editing | Shell commands | Notes |
+| --- | --- | --- | --- | --- |
+| `pm` | — | `.md` only | yes | Reads the project, writes plans in Markdown; delegates to `critic`, `tech-writer`, `reviewer`, `architect` |
+| `architect` | — | `.md` only | yes | ADRs, design docs, diagrams; delegates to `critic` |
+| `ai-guru` | yes | yes | yes | Can write prototypes and examples; delegates to `tech-writer`, `pm`, `architect` |
+| `devops` | yes | yes | yes | Must ask for confirmation before destructive operations; delegates to `security`, `reviewer` |
+| `reviewer` | — | — | `git diff/status/log/show/blame` only | Read-only review |
+| `qa` | yes | yes | yes | Focused on tests; touches production code only when necessary |
+| `security` | — | — | yes (except `git push` and `rm`) | May read `.env` for auditing but masks secrets in reports |
+| `tech-writer` | — | `.md` / `.mdx` only | — | Does not touch source code |
+| `critic` | — | — | yes | Analysis and recommendations only |
+
+Reading `.env` files by agents with write access requires confirmation (`ask`). OpenCode applies permission rules in order, with the last matching rule winning, so exceptions come after general denies.
+
+## Repository Structure
+
+```text
+opencode-developer-agents/
+├── README.md        # Russian documentation
+├── README.en.md     # English documentation (this file)
+├── AGENTS.md        # Rules for agents and repository contributors
+├── pm.md            # Project Manager
+├── architect.md     # Software Architect
+├── ai-guru.md       # AI Guru
+├── devops.md        # DevOps / SRE
+├── reviewer.md      # Code Reviewer
+├── qa.md            # QA / Test Engineer
+├── security.md      # Security Auditor
+├── tech-writer.md   # Technical Writer
+└── critic.md        # Critic / Devil's Advocate
+```
+
+## Customization
+
+- **Change behavior** — edit the body of an agent file: it is the agent's system prompt.
+- **Disable an agent** — delete the file or set `agents.<id>.hidden: true` / `disabled: true` in `opencode.jsonc`.
+- **Add a new agent** — create `<id>.md` with frontmatter and prompt text, following the rules in [AGENTS.md](./AGENTS.md).
+- **Restrict or extend permissions** — edit the `permissions` list in the file's frontmatter.
+
+## Links
+
+- OpenCode documentation: <https://opencode.ai/docs/>
+- Agents in OpenCode: <https://opencode.ai/docs/agents>
+
+---
+
+This project is free to use — feel free to fork it and adapt it to your own workflow.
