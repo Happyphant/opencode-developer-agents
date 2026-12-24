@@ -102,6 +102,25 @@ Primary agents can call subagents on their own when it helps the task. The deleg
 
 Delegation permissions are defined by `subagent` rules in the frontmatter: a general `resource: "*"` deny followed by explicit allows for the required IDs. To change the delegation scope, update both `permissions` and the "Делегирование субагентам" section in the agent's prompt.
 
+## Artifacts and Knowledge
+
+All agents must save work results inside the project in dedicated nested directories — never in the project root or next to source code. Directories are created automatically on first write.
+
+| What is saved | Where |
+| --- | --- |
+| Intermediate and final artifacts: work plans, reviews, audits, research, reports, test results, drafts, diagrams, decisions | `.opencode/artifacts/<agent-id>/YYYY-MM-DD-<short-topic>.md` (for example, `.opencode/artifacts/reviewer/2026-12-24-auth-check.md`) |
+| Small non-obvious findings and notes | `.opencode/artifacts/knowledge/<topic>.md` |
+| Reusable knowledge and proven procedures | project skill `.opencode/skills/<kebab-case-id>/SKILL.md` with `name` and `description` frontmatter |
+
+Rules for working with artifacts:
+
+- **Before starting work**, an agent checks `.opencode/artifacts/` (including other agents' subfolders) and `.opencode/skills/`, and reads relevant materials to avoid duplicate work and build on existing knowledge.
+- **Intermediate results** (plans, drafts, reports, test results) are saved to `.opencode/artifacts/<agent-id>/` during the work, not only kept in chat.
+- **Unexpected and non-obvious results** (hidden dependencies, API quirks, pitfalls, workarounds, discovered patterns, verified commands) are captured in project skills or `.opencode/artifacts/knowledge/` so they are not lost between sessions.
+- **In the final answer**, an agent lists the paths of saved or updated artifacts and skills and the key takeaways from them.
+- Secrets, tokens, passwords, and `.env` contents must never be written to artifacts or skills — sensitive data is masked.
+- All agents have write access to `.opencode/artifacts/**` and `.opencode/skills/**`, including read-only agents (`reviewer`, `security`, `critic`); they still never modify source code.
+
 ## Permissions
 
 Each agent gets only the permissions its role requires (rules are listed under `permissions` in the frontmatter):
@@ -112,13 +131,13 @@ Each agent gets only the permissions its role requires (rules are listed under `
 | `architect` | — | `.md` only | yes | ADRs, design docs, diagrams; delegates to `critic` |
 | `ai-guru` | yes | yes | yes | Can write prototypes and examples; delegates to `tech-writer`, `pm`, `architect` |
 | `devops` | yes | yes | yes | Must ask for confirmation before destructive operations; delegates to `security`, `reviewer` |
-| `reviewer` | — | — | `git diff/status/log/show/blame` only | Read-only review |
+| `reviewer` | — | artifacts and skills only | `git diff/status/log/show/blame` only | Does not modify source code; saves the review result as an artifact |
 | `qa` | yes | yes | yes | Focused on tests; touches production code only when necessary |
-| `security` | — | — | yes (except `git push` and `rm`) | May read `.env` for auditing but masks secrets in reports |
-| `tech-writer` | — | `.md` / `.mdx` only | — | Does not touch source code |
-| `critic` | — | — | yes | Analysis and recommendations only |
+| `security` | — | artifacts and skills only | yes (except `git push` and `rm`) | May read `.env` for auditing but masks secrets in reports; saves the audit result as an artifact |
+| `tech-writer` | — | `.md` / `.mdx` only | — | Does not touch source code; saves artifacts and skills to the dedicated directories |
+| `critic` | — | artifacts and skills only | yes | Analysis and recommendations only; saves the critique result as an artifact |
 
-Reading `.env` files by agents with write access requires confirmation (`ask`). OpenCode applies permission rules in order, with the last matching rule winning, so exceptions come after general denies.
+Reading `.env` files by agents with write access requires confirmation (`ask`). OpenCode applies permission rules in order, with the last matching rule winning, so exceptions come after general denies. Every agent explicitly allows writes to `.opencode/artifacts/**` and `.opencode/skills/**` after its general edit restrictions.
 
 ## Repository Structure
 
