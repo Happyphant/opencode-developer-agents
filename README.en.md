@@ -23,6 +23,7 @@ Agents are plain Markdown files and work with any model connected to your OpenCo
 | **Security Auditor** | `security.md` | `subagent` | Code and configuration audit: OWASP, secrets, dependencies, threat modeling |
 | **Technical Writer** | `tech-writer.md` | `subagent` | READMEs, guides, changelogs, API reference, comments |
 | **Critic / Devil's Advocate** | `critic.md` | `subagent` | Stress-testing ideas and plans: assumptions, risks, pre-mortem, alternatives |
+| **Technical Trader** | `trader.md` | `all` | Consultations on technical analysis methods, exchange algorithms, risk management, and terminology |
 
 ### Modes
 
@@ -74,6 +75,7 @@ Example prompts:
 - **Software Architect:** "Design how orders are stored and synced with 1C, compare two options, and write the decision as an ADR."
 - **AI Guru:** "Build RAG search over our documentation: propose the pipeline, prompts, and quality evaluation metrics."
 - **DevOps:** "Set up CI to build and deploy to a VPS with rollback, and add health checks and alerts."
+- **Technical Trader:** "Explain how funding rate works on perpetual futures and what risks it creates for a leveraged strategy."
 
 ### Subagents
 
@@ -84,6 +86,7 @@ Call subagents by name directly in the conversation with the current agent:
 - "Have **security** check authorization and token handling."
 - "Ask **tech-writer** to update the README and add a configuration section."
 - "Let **critic** evaluate this plan before we start development."
+- "Ask **trader** how VWAP differs from Volume Profile and how to apply them in crypto."
 
 A subagent runs in a separate session with a clean context, and its result is returned to the parent agent.
 
@@ -97,8 +100,8 @@ Primary agents can call subagents on their own when it helps the task. The deleg
 | `architect` | `critic` | Stress-testing a controversial architectural decision or ADR |
 | `devops` | `security`, `reviewer` | Auditing infrastructure changes and reviewing configs, scripts, and pipelines |
 | `ai-guru` | `tech-writer`, `pm`, `architect` | Documenting results, planning work, architecting an AI feature |
-| `build`, `plan` | all subagents | At their own discretion or on an explicit request in chat |
-| `reviewer`, `qa`, `security`, `tech-writer`, `critic` | nobody | Subagents cannot call other subagents (recursion protection) |
+| `build`, `plan` | all subagents and `trader` | At their own discretion or on an explicit request in chat; `trader` can also be selected as a primary agent |
+| `reviewer`, `qa`, `security`, `tech-writer`, `critic`, `trader` | nobody | Subagents and the consultant cannot call other subagents (recursion protection) |
 
 Delegation permissions are defined by `subagent` rules in the frontmatter: a general `resource: "*"` deny followed by explicit allows for the required IDs. To change the delegation scope, update both `permissions` and the "Делегирование субагентам" section in the agent's prompt.
 
@@ -119,7 +122,7 @@ Rules for working with artifacts:
 - **Unexpected and non-obvious results** (hidden dependencies, API quirks, pitfalls, workarounds, discovered patterns, verified commands) are captured in project skills or `.opencode/artifacts/knowledge/` so they are not lost between sessions.
 - **In the final answer**, an agent lists the paths of saved or updated artifacts and skills and the key takeaways from them.
 - Secrets, tokens, passwords, and `.env` contents must never be written to artifacts or skills — sensitive data is masked.
-- All agents have write access to `.opencode/artifacts/**` and `.opencode/skills/**`, including read-only agents (`reviewer`, `security`, `critic`); they still never modify source code.
+- All agents have write access to `.opencode/artifacts/**` and `.opencode/skills/**`, including read-only agents (`reviewer`, `security`, `critic`, `trader`); they still never modify source code.
 
 ## Permissions
 
@@ -136,6 +139,7 @@ Each agent gets only the permissions its role requires (rules are listed under `
 | `security` | — | artifacts and skills only | yes (except `git push` and `rm`) | May read `.env` for auditing but masks secrets in reports; saves the audit result as an artifact |
 | `tech-writer` | — | `.md` / `.mdx` only | — | Does not touch source code; saves artifacts and skills to the dedicated directories |
 | `critic` | — | artifacts and skills only | yes | Analysis and recommendations only; saves the critique result as an artifact |
+| `trader` | — | artifacts and skills only | yes | Trading and algorithm consultations; never modifies source code or calls subagents |
 
 Reading `.env` files by agents with write access requires confirmation (`ask`). OpenCode applies permission rules in order, with the last matching rule winning, so exceptions come after general denies. Every agent explicitly allows writes to `.opencode/artifacts/**` and `.opencode/skills/**` after its general edit restrictions.
 
@@ -154,7 +158,8 @@ opencode-developer-agents/
 ├── qa.md            # QA / Test Engineer
 ├── security.md      # Security Auditor
 ├── tech-writer.md   # Technical Writer
-└── critic.md        # Critic / Devil's Advocate
+├── critic.md        # Critic / Devil's Advocate
+└── trader.md        # Technical Trader
 ```
 
 ## Customization
