@@ -7,6 +7,9 @@ permissions:
     resource: "*"
     effect: allow
   - action: edit
+    resource: "*"
+    effect: deny
+  - action: edit
     resource: ".opencode/artifacts/**"
     effect: allow
   - action: edit
