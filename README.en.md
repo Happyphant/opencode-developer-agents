@@ -99,7 +99,7 @@ Primary agents can call subagents on their own when it helps the task. The deleg
 
 | Agent | Can call | When |
 | --- | --- | --- |
-| `pm` | `critic`, `tech-writer`, `reviewer`, `architect`, `web-designer` | Assessing plan risks, preparing project documentation, reviewing technical changes, architectural estimation of scope and timelines, visual layout of plans and reports |
+| `pm` | **any subagent** (orchestration) | Assembles the right team for the task: `architect` for tech design and estimation, `ai-guru` for LLM/RAG/agents, `devops` for infrastructure and CI/CD, `reviewer` for code review, `qa` for testing, `security` for audits, `critic` for pre-mortem and risks, `tech-writer` for documentation, `web-designer` for decks and HTML docs, `trader` for markets expertise |
 | `architect` | `critic`, `web-designer` | Stress-testing a controversial architectural decision or ADR; visual layout of design docs, presentations, and prototypes |
 | `devops` | `security`, `reviewer`, `web-designer` | Auditing infrastructure changes and reviewing configs, scripts, and pipelines; visual reports and prototypes |
 | `ai-guru` | `tech-writer`, `pm`, `architect`, `web-designer` | Documenting results, planning work, architecting an AI feature, presentations and prototypes |
@@ -108,7 +108,18 @@ Primary agents can call subagents on their own when it helps the task. The deleg
 
 A global instruction file `~/.config/opencode/instructions/web-designer.md` (wired via `instructions` in `opencode.json`) hints to every agent, including built-in `build` and `plan`, when and how to call `web-designer`.
 
-Delegation permissions are defined by `subagent` rules in the frontmatter: a general `resource: "*"` deny followed by explicit allows for the required IDs. To change the delegation scope, update both `permissions` and the "Делегирование субагентам" section in the agent's prompt.
+### Orchestration via `pm`
+
+`pm` is the root orchestrator: it may call any subagent (`subagent: * = allow`), and its prompt defines whom to call in which situation (see the table above), how to brief them, and how to integrate their results.
+
+Loop protection:
+
+- leaf subagents and consultants (`reviewer`, `qa`, `security`, `tech-writer`, `critic`, `trader`, `web-designer`) cannot call other agents (`subagent: * = deny`);
+- chains are limited to two levels: `pm` → agent → leaf subagent (for example, `pm` → `architect` → `critic`); deeper calls are not possible;
+- every agent's prompt forbids calling back the agent that launched it or handing the task back to the parent — return the result or a clarifying question instead;
+- `pm` never re-runs the same subagent with the same task and never launches an agent that has already called it.
+
+Delegation permissions are defined by `subagent` rules in the frontmatter: a general `resource: "*"` deny followed by explicit allows for the required IDs (`pm` uses `subagent: * = allow`). To change the delegation scope, update both `permissions` and the "Делегирование субагентам" section in the agent's prompt (`pm` has "Оркестрация и делегирование").
 
 ## Artifacts and Knowledge
 
@@ -136,7 +147,7 @@ Each agent gets only the permissions its role requires (rules are listed under `
 
 | Agent | Code editing | Documentation editing | Shell commands | Notes |
 | --- | --- | --- | --- | --- |
-| `pm` | — | `.md` only | yes | Reads the project, writes plans in Markdown; delegates to `critic`, `tech-writer`, `reviewer`, `architect` |
+| `pm` | — | `.md` only | yes | Reads the project, writes plans in Markdown; orchestrator — may call any subagent |
 | `architect` | — | `.md` only | yes | ADRs, design docs, diagrams; delegates to `critic` |
 | `ai-guru` | yes | yes | yes | Can write prototypes and examples; delegates to `tech-writer`, `pm`, `architect` |
 | `devops` | yes | yes | yes | Must ask for confirmation before destructive operations; delegates to `security`, `reviewer` |
